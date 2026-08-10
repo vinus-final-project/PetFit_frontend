@@ -1,0 +1,23 @@
+/* Pretendard - 국문 UI용 가변 폰트 (CDN). 오프라인 배포 시 로컬 폰트로 교체 권장 */
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.css");
+/* Fraunces - 숫자/영문 표기용 디스플레이 세리프 (Warm Organic Modernism 톤) */
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-cream text-ink-900 antialiased;
+  font-family: "Pretendard Variable", Pretendard, -apple-system, sans-serif;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
