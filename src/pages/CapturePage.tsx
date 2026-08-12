@@ -12,6 +12,26 @@ const GUIDE_MESSAGES = [
 
 const CAPTURE_DURATION_MS = 8000; // FR-103: 약 5~10초 촬영
 
+// 촬영 화질 상한. 기기 기본값을 그대로 쓰면 4K로 찍히는 폰이 많다.
+//
+// 백엔드가 프레임을 긴 변 1280으로 줄이고 추론은 640 letterbox로 다시 줄인다.
+// 4K로 찍어도 화소의 대부분이 버려지고, 업로드 시간과 디코딩 시간만 늘어난다.
+//
+// 크기도 문제다. 4K 30fps는 30초에 약 180MB로 서버 상한(100MB)을 넘긴다.
+// 1080p 30fps면 30초에 43MB로 여유가 있다.
+const VIDEO_CONSTRAINTS: MediaTrackConstraints = {
+  facingMode: "environment",
+  width: { ideal: 1920, max: 1920 },
+  height: { ideal: 1080, max: 1080 },
+  frameRate: { ideal: 30, max: 30 },
+};
+
+// 녹화 비트레이트 상한.
+//
+// 해상도를 제한해도 인코더가 높은 비트레이트를 고를 수 있다. 방을 천천히 훑는
+// 영상이라 움직임이 적어 이 정도면 충분하다. 8초 기준 약 4MB다.
+const VIDEO_BITS_PER_SECOND = 4_000_000;
+
 export default function CapturePage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -48,7 +68,7 @@ export default function CapturePage() {
   useEffect(() => {
     let cancelled = false;
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: "environment" }, audio: false })
+      .getUserMedia({ video: VIDEO_CONSTRAINTS, audio: false })
       .then((stream) => {
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
@@ -68,7 +88,10 @@ export default function CapturePage() {
   function startRecording() {
     if (!streamRef.current || recording) return;
     chunksRef.current = [];
-    const recorder = new MediaRecorder(streamRef.current, { mimeType: pickSupportedMimeType() });
+    const recorder = new MediaRecorder(streamRef.current, {
+      mimeType: pickSupportedMimeType(),
+      videoBitsPerSecond: VIDEO_BITS_PER_SECOND,
+    });
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) chunksRef.current.push(e.data);
     };

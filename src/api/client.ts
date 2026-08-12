@@ -16,6 +16,15 @@ import type {
 // 실제 배포 시 .env의 VITE_API_BASE_URL로 교체
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "https://api.petfit.example.com";
 
+// 업로드 전에 막는 용량 상한. 서버 상한(100MB)보다 낮게 잡는다.
+//
+// 서버와 같은 값으로 두면 안 된다. multipart 로 감싸면 본문이 원본보다 커지므로,
+// 경계에 걸친 영상은 클라이언트를 통과했다가 서버에서 거절당한다. 그때는 이미
+// 100MB를 다 올린 뒤라 사용자는 한참 기다린 끝에 실패만 본다.
+//
+// 서버 값이 바뀌면 이 값도 함께 조정한다. (core/constants.py: VIDEO_MAX_BYTES)
+export const MAX_VIDEO_BYTES = 95 * 1024 * 1024;
+
 // 공통 오류 응답({code,message,field,status})을 그대로 실어 던진다.
 // 호출부는 catch(err) 후 err instanceof ApiError ? err.body.code 로 분기한다.
 export class ApiError extends Error {
@@ -74,6 +83,21 @@ export async function createAnalysis(
   animalGroup: AnimalGroupCode,
   spaceType: SpaceTypeCode
 ): Promise<CreateAnalysisResponse> {
+  // 올리기 전에 막는다. 서버 응답을 기다리면 100MB를 전부 전송한 뒤에야 실패를 안다.
+  // 서버가 내려주는 것과 같은 형태로 던져서 호출부의 오류 처리를 그대로 쓴다.
+  if (video.size > MAX_VIDEO_BYTES) {
+    throw new ApiError(
+      413,
+      {
+        code: "VIDEO_TOO_LARGE",
+        message: "영상 용량이 너무 큽니다.",
+        field: "video",
+        status: null,
+      },
+      `영상 용량 초과 (${Math.round(video.size / 1024 / 1024)}MB)`
+    );
+  }
+
   const form = new FormData();
   form.append("video", video, "capture.mp4");
   form.append("animalGroup", animalGroup);
