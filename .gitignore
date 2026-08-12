@@ -2,5 +2,31 @@ node_modules
 dist
 .env
 .DS_Store
+
+# --- Capacitor 네이티브 프로젝트 ---
+#
+# android/ 는 커밋한다. 카메라 권한(CAMERA)과 평문 통신 허용
+# (usesCleartextTraffic) 을 AndroidManifest.xml 에 직접 넣기 때문이다.
+# 제외하면 다른 팀원이 `npx cap add android` 로 새로 만들 때 그 설정이 빠져,
+# 카메라가 열리지 않거나 API 호출이 조용히 실패한다. 원인을 찾기 어렵다.
+#
+# 다만 아래는 제외한다. 빌드 산출물이거나 PC마다 다른 값이다.
+
+android/.gradle/
+android/build/
+android/app/build/
+android/.idea/
+android/*.iml
+
+# SDK 경로가 들어 있다. 커밋하면 다른 PC에서 빌드가 깨진다.
+android/local.properties
+
+# `cap sync` 가 dist/ 를 복사하는 곳. 커밋하면 웹 빌드 결과가 두 벌이 된다.
+android/app/src/main/assets/public/
+
+# 플러그인 설치 시 자동 생성된다.
+android/capacitor-cordova-android-plugins/
+
+# iOS 는 아직 만들지 않았다. 추가하면 android/ 와 같은 방식으로 정리한다.
 ios/
-android/
+tsconfig.tsbuildinfo

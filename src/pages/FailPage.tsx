@@ -21,7 +21,7 @@ export default function FailPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-cream">
-      <Header showLogo title="PetSpace AI" showBack />
+      <Header showLogo title="PetFit" showBack />
 
       <main className="flex flex-1 flex-col justify-center px-5 pb-10">
         <Card className="flex flex-col items-center px-6 py-10 text-center">

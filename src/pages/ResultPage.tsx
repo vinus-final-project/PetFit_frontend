@@ -74,7 +74,7 @@ export default function ResultPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-cream">
-      <Header showLogo title="PetSpace AI" showBack />
+      <Header showLogo title="PetFit" showBack />
 
       <main className="flex-1 space-y-6 px-5 pb-10 pt-2">
         <Card className="flex flex-col items-center text-center">

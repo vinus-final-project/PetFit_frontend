@@ -1,4 +1,4 @@
-# PetSpace AI — Pet Fit 프론트엔드
+# PetFit 프론트엔드
 
 Pet Fit 요구사항정의서/API 명세서 기준으로 만든 React + TypeScript + Tailwind 스캐폴드입니다.
 비주얼은 팀에서 확정한 "Warm Organic Modernism" 목업(포레스트 그린 · 테라코타 · 머스타드 · 크림)을 기준으로 구현했습니다.
@@ -69,14 +69,90 @@ History → (실패건) FailPage 없이 바로 재시도 → Analyzing(retry 모
 - [ ] 접근성 라이브 리전(폴링 상태 변경 시 스크린리더 안내) 보강
 - [ ] 업로드 전 클라이언트 측 영상 길이(3~30초)/용량(100MB) 사전 검증 (현재는 서버 응답의 에러코드로만 안내)
 
-## Capacitor로 모바일 빌드할 때 주의할 점
+## Capacitor 모바일 빌드
 
-1. **기기 식별자 저장소 교체**: `src/utils/deviceId.ts`는 지금 `localStorage`를 쓰는데, 이건 앱 데이터 삭제 시
-   함께 날아갈 수 있어요. `@capacitor/preferences` 플러그인으로 바꾸는 걸 권장합니다.
-2. **카메라 권한**: `CapturePage.tsx`는 웹 표준 `getUserMedia`/`MediaRecorder`를 사용합니다. iOS/Android
-   네이티브 셸에서는 `Info.plist`(`NSCameraUsageDescription`)와 `AndroidManifest.xml`(`CAMERA` 권한)에
-   권한 문구를 반드시 추가해야 카메라가 열립니다.
-3. **동영상 MIME 타입**: `pickSupportedMimeType()`이 `video/mp4` → `video/webm` 순으로 시도합니다.
-   iOS WebView는 `video/mp4`를 지원하지 않는 경우가 있어 실기기 테스트가 필요합니다.
-4. `npx cap add ios` / `npx cap add android` 실행 후 `npm run build && npx cap sync`로 웹 빌드를 네이티브
-   프로젝트에 반영하세요.
+### 순서
+
+`appName` 을 먼저 확정한 뒤 `cap add` 를 실행한다. **`cap add` 는 생성 시점의 이름으로
+`strings.xml` 을 만들며, 나중에 바꿔도 `cap sync` 로는 반영되지 않는다.**
+
+```bash
+npm install
+npm install @capacitor/core @capacitor/cli @capacitor/android
+
+npm run build
+npx cap add android
+# → AndroidManifest.xml 수정 (아래)
+npx cap sync
+npx cap open android
+```
+
+준비물은 Android Studio 와 JDK 17 이다.
+
+### AndroidManifest.xml 에 넣을 것
+
+`android/app/src/main/AndroidManifest.xml`
+
+```xml
+<uses-permission android:name="android.permission.CAMERA" />
+
+<application
+    android:usesCleartextTraffic="true"
+    ... >
+```
+
+`usesCleartextTraffic` 은 **개발용이다.** Android 9 이상은 평문 통신을 막으므로 http 로
+띄운 백엔드에 요청이 닿지 않는다. 배포 시에는 빼거나 `network_security_config.xml` 로
+특정 주소만 허용하도록 좁힌다.
+
+**이 파일은 커밋한다.** 제외하면 다른 팀원이 `cap add` 로 새로 만들 때 설정이 빠져,
+카메라가 열리지 않거나 API 호출이 조용히 실패한다.
+
+### 백엔드 주소
+
+`localhost` 는 앱 안에서 **폰 자신**을 가리킨다. PC 의 LAN 주소를 쓴다.
+
+```
+VITE_API_BASE_URL=http://192.168.0.10:8000
+```
+
+백엔드도 외부 접속을 받아야 한다.
+
+```bash
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+**환경변수는 빌드 시점에 코드에 박힌다.** `.env` 만 고치고 `cap sync` 하면 반영되지 않는다.
+
+```
+.env 수정 → npm run build → npx cap sync
+```
+
+### 실기기에서 확인할 순서
+
+| 순서 | 확인 | 실패 시 원인 |
+| --- | --- | --- |
+| 1 | 앱이 켜지고 화면이 뜨는가 | `webDir` · 웹 빌드 |
+| 2 | `/animals` 목록이 채워지는가 | **네트워크 주소 · 평문 통신** |
+| 3 | 카메라가 열리는가 | 권한 |
+| 4 | `MediaRecorder.isTypeSupported("video/mp4")` | 아래 참고 |
+| 5 | 업로드 → 분석 → 결과 | 나머지 |
+
+2번에서 막히는 경우가 가장 많다. **폰 브라우저로 `http://192.168.0.10:8000/animals` 가
+열리는지 먼저 확인**하면 원인을 빨리 좁힐 수 있다.
+
+### 남은 문제
+
+1. **동영상 코덱**: `pickSupportedMimeType()` 이 `video/mp4` → `video/webm` 순으로 시도한다.
+   백엔드는 **H.264 만 받는다**(`ALLOWED_CODECS = {"h264"}`). WebView 가 `video/mp4` 를
+   지원하지 않으면 WebM 으로 녹화되고 업로드가 `400 VIDEO_FORMAT_INVALID` 로 떨어진다.
+   네이티브 카메라 플러그인으로 교체하면 해결된다.
+2. **기기 식별자 저장소**: `src/utils/deviceId.ts` 는 `localStorage` 를 쓴다. 앱 데이터를
+   지우면 함께 날아가고, 회원 기능이 없어 이력을 복구할 수 없다. `@capacitor/preferences`
+   로 교체를 권장한다.
+3. **폴링 제한 시간**: `client.ts` 의 `MAX_WAIT_MS` 가 서버 처리 제한과 같은 180초다.
+   서버가 실패로 전환하는 순간 클라이언트도 타임아웃해 **실패 사유와 단계를 받지 못할 수
+   있다.** 조금 더 길게(예: 200초) 두면 "재촬영/재시도" 를 정확히 안내할 수 있다.
+4. **오류 코드 누락**: `types/api.ts` 의 `ApiErrorCode` 에 `SPACE_TYPE_REQUIRED` ·
+   `SPACE_TYPE_INVALID` 가 없다. 백엔드는 21종, 여기는 19종이다. 런타임은 `body.message`
+   를 쓰므로 동작하지만 코드로 분기할 수 없다.

@@ -23,7 +23,7 @@ export default function HomePage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-cream">
-      <Header showLogo title="PetSpace AI" right={<BellIcon />} />
+      <Header showLogo title="PetFit" right={<BellIcon />} />
 
       <main className="flex-1 space-y-8 px-5 pb-6 pt-2">
         {/* 히어로 */}
