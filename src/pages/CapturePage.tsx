@@ -47,7 +47,8 @@ export default function CapturePage() {
   const [guideIndex, setGuideIndex] = useState(0);
   const [recording, setRecording] = useState(false);
   const [progress, setProgress] = useState(0); // 0~100, 촬영 진행률(원형 타이머 대체용)
-  const [permissionError, setPermissionError] = useState<string | null>(null);
+  // 촬영을 시작할 수 없는 사유. 권한 거부와 형식 미지원을 함께 담는다.
+  const [blockedReason, setBlockedReason] = useState<string | null>(null);
 
   // 그룹/공간 미선택 상태로 진입한 경우 방어 (FN-001 예외처리)
   useEffect(() => {
@@ -67,6 +68,15 @@ export default function CapturePage() {
   // 카메라 스트림 연결
   useEffect(() => {
     let cancelled = false;
+
+    // 녹화 형식을 먼저 확인한다. 지원하지 않으면 카메라를 열 이유가 없다.
+    if (!pickSupportedMimeType()) {
+      setBlockedReason(
+        "이 브라우저에서는 촬영을 지원하지 않아요. 다른 브라우저에서 열어주세요."
+      );
+      return;
+    }
+
     navigator.mediaDevices
       .getUserMedia({ video: VIDEO_CONSTRAINTS, audio: false })
       .then((stream) => {
@@ -77,7 +87,7 @@ export default function CapturePage() {
         streamRef.current = stream;
         if (videoRef.current) videoRef.current.srcObject = stream;
       })
-      .catch(() => setPermissionError("카메라 접근 권한이 필요해요. 설정에서 권한을 허용해주세요."));
+      .catch(() => setBlockedReason("카메라 접근 권한이 필요해요. 설정에서 권한을 허용해주세요."));
 
     return () => {
       cancelled = true;
@@ -87,9 +97,13 @@ export default function CapturePage() {
 
   function startRecording() {
     if (!streamRef.current || recording) return;
+
+    const mimeType = pickSupportedMimeType();
+    if (!mimeType) return;
+
     chunksRef.current = [];
     const recorder = new MediaRecorder(streamRef.current, {
-      mimeType: pickSupportedMimeType(),
+      mimeType,
       videoBitsPerSecond: VIDEO_BITS_PER_SECOND,
     });
     recorder.ondataavailable = (e) => {
@@ -137,7 +151,7 @@ export default function CapturePage() {
 
       {/* 가이드 문구 */}
       <div className="relative z-10 mx-6 mt-2 rounded-xl2 bg-black/45 px-4 py-3 text-center text-[14px] font-medium leading-snug">
-        {permissionError ?? GUIDE_MESSAGES[guideIndex]}
+        {blockedReason ?? GUIDE_MESSAGES[guideIndex]}
       </div>
 
       {/* 가이드 프레임 */}
@@ -151,7 +165,7 @@ export default function CapturePage() {
         )}
         <button
           onClick={startRecording}
-          disabled={recording || !!permissionError}
+          disabled={recording || !!blockedReason}
           aria-label="촬영 시작"
           className="flex h-[72px] w-[72px] items-center justify-center rounded-full border-4 border-white/80 disabled:opacity-50"
         >
@@ -163,10 +177,19 @@ export default function CapturePage() {
   );
 }
 
-function pickSupportedMimeType(): string {
-  const candidates = ["video/mp4", "video/webm;codecs=vp9", "video/webm"];
+// 녹화 형식을 고른다. **WebM으로 물러서지 않는다.**
+//
+// 백엔드는 H.264만 받는다(ALLOWED_CODECS = {"h264"}). WebM으로 녹화하면 촬영은
+// 되지만 업로드가 400 VIDEO_FORMAT_INVALID로 떨어지고, 사용자는 촬영을 마친 뒤에야
+// 실패를 본다. 원인도 알 수 없다. 지원하지 않으면 아예 시작하지 않는 편이 낫다.
+//
+// 크롬 계열은 2024년부터 MP4 녹화를 지원한다. Firefox는 아직 WebM만 지원한다.
+function pickSupportedMimeType(): string | null {
+  if (typeof MediaRecorder === "undefined") return null;
+
+  const candidates = ["video/mp4", "video/mp4;codecs=avc1.42E01E"];
   for (const type of candidates) {
-    if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(type)) return type;
+    if (MediaRecorder.isTypeSupported(type)) return type;
   }
-  return "video/webm";
+  return null;
 }
