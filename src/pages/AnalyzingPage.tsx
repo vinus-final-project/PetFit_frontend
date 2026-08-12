@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import ScoreGauge from "@/components/ScoreGauge";
-import {
-  ApiError,
-  MAX_VIDEO_BYTES,
-  createAnalysis,
-  pollAnalysisStatus,
-  retryAnalysis,
-} from "@/api/client";
+import { ApiError, createAnalysis, pollAnalysisStatus, retryAnalysis } from "@/api/client";
 import { STAGE_LABEL, type AnalysisStage, type AnimalGroupCode, type SpaceTypeCode } from "@/types/api";
 
 type LocationState =
@@ -19,12 +13,9 @@ const UPLOAD_ERROR_MESSAGE: Record<string, string> = {
   VIDEO_REQUIRED: "영상이 첨부되지 않았어요. 다시 촬영해주세요.",
   VIDEO_FORMAT_INVALID: "지원하지 않는 영상 형식이에요. 다시 촬영해주세요.",
   VIDEO_DURATION_INVALID: "촬영 길이가 3~30초를 벗어났어요. 다시 촬영해주세요.",
-  // 숫자를 직접 적지 않는다. 상한이 바뀌면 안내 문구만 옛 값으로 남는다.
-  VIDEO_TOO_LARGE: `영상 용량이 너무 커요(${Math.round(
-    MAX_VIDEO_BYTES / 1024 / 1024
-  )}MB 초과). 더 짧게 촬영해주세요.`,
+  VIDEO_TOO_LARGE: "영상 용량이 너무 커요(100MB 초과). 다시 촬영해주세요.",
   ANIMAL_GROUP_UNSUPPORTED: "아직 지원하지 않는 반려동물 그룹이에요.",
-  SPACE_TYPE_REQUIRED: "공간 종류가 선택되지 않았어요. 다시 선택해주세요.",
+  SPACE_TYPE_REQUIRED: "공간 종류를 선택해주세요.",
   SPACE_TYPE_INVALID: "지원하지 않는 공간 종류예요. 다시 선택해주세요.",
   ANALYSIS_IN_PROGRESS: "이미 진행 중인 분석이 있어요. 완료 후 다시 시도해주세요.",
   QUEUE_FULL: "지금 요청이 몰려 있어요. 잠시 후 다시 시도해주세요.",

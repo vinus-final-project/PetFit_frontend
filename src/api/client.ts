@@ -142,22 +142,18 @@ export async function deleteAnalysis(analysisId: number): Promise<{ message: str
   return request(`/analysis/${analysisId}`, { method: "DELETE" });
 }
 
-// 상태 폴링 헬퍼: 2초 간격, 최대 180초(서버 처리 제한과 동일). 초과 시 실패로 간주(FR-107).
+// 상태 폴링 헬퍼: 2초 간격. 서버 처리 제한은 180초인데, 클라이언트가 그것보다 먼저
+// 타임아웃되면 서버는 아직 처리 중인데 화면만 실패로 넘어가는 상황이 생긴다.
+// 그래서 서버 제한(180초)보다 여유 있게 220초로 잡는다 - 응답 지연/네트워크 왕복 시간 버퍼용.
 export function pollAnalysisStatus(
   analysisId: number,
   onUpdate: (status: AnalysisStatusResponse) => void,
   onTimeout: () => void
 ): () => void {
   const INTERVAL_MS = 2000;
-
-  // 서버 처리 제한(180초)보다 길게 잡는다.
-  //
-  // 같은 값으로 두면 서버가 FAILED로 전환하는 순간 클라이언트도 타임아웃해,
-  // 서버가 기록한 실패 사유와 실패 단계를 받지 못한다. 그러면 "재촬영"과
-  // "재시도" 중 무엇을 안내할지 정할 수 없어 일반 오류 화면만 뜬다.
-  //
-  // 폴링 간격이 2초이므로 그보다 넉넉히 둔다.
-  const MAX_WAIT_MS = 200_000;
+  const SERVER_TIMEOUT_MS = 180_000;
+  const CLIENT_BUFFER_MS = 40_000;
+  const MAX_WAIT_MS = SERVER_TIMEOUT_MS + CLIENT_BUFFER_MS;
   const startedAt = Date.now();
   let cancelled = false;
 

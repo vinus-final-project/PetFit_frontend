@@ -47,8 +47,10 @@ export default function CapturePage() {
   const [guideIndex, setGuideIndex] = useState(0);
   const [recording, setRecording] = useState(false);
   const [progress, setProgress] = useState(0); // 0~100, 촬영 진행률(원형 타이머 대체용)
-  // 촬영을 시작할 수 없는 사유. 권한 거부와 형식 미지원을 함께 담는다.
-  const [blockedReason, setBlockedReason] = useState<string | null>(null);
+  const [permissionError, setPermissionError] = useState<string | null>(null);
+  // 브라우저가 video/mp4를 지원하지 않으면 웹으로는 촬영을 진행하지 않고 안내만 보여준다.
+  // Capacitor 네이티브 카메라(@capacitor/camera)를 붙이면 이 제약이 사라지므로 임시 조치임.
+  const [unsupportedFormat, setUnsupportedFormat] = useState(false);
 
   // 그룹/공간 미선택 상태로 진입한 경우 방어 (FN-001 예외처리)
   useEffect(() => {
@@ -67,16 +69,14 @@ export default function CapturePage() {
 
   // 카메라 스트림 연결
   useEffect(() => {
-    let cancelled = false;
-
-    // 녹화 형식을 먼저 확인한다. 지원하지 않으면 카메라를 열 이유가 없다.
-    if (!pickSupportedMimeType()) {
-      setBlockedReason(
-        "이 브라우저에서는 촬영을 지원하지 않아요. 다른 브라우저에서 열어주세요."
-      );
+    if (!isMp4Supported()) {
+      // MediaRecorder가 video/mp4를 못 만드는 브라우저(주로 웹 프리뷰)에서는
+      // WebM으로 몰래 녹화하지 않는다 - 서버는 mp4만 받으므로 VIDEO_FORMAT_INVALID로 이어질 뿐이다.
+      setUnsupportedFormat(true);
       return;
     }
 
+    let cancelled = false;
     navigator.mediaDevices
       .getUserMedia({ video: VIDEO_CONSTRAINTS, audio: false })
       .then((stream) => {
@@ -87,7 +87,7 @@ export default function CapturePage() {
         streamRef.current = stream;
         if (videoRef.current) videoRef.current.srcObject = stream;
       })
-      .catch(() => setBlockedReason("카메라 접근 권한이 필요해요. 설정에서 권한을 허용해주세요."));
+      .catch(() => setPermissionError("카메라 접근 권한이 필요해요. 설정에서 권한을 허용해주세요."));
 
     return () => {
       cancelled = true;
@@ -96,14 +96,10 @@ export default function CapturePage() {
   }, []);
 
   function startRecording() {
-    if (!streamRef.current || recording) return;
-
-    const mimeType = pickSupportedMimeType();
-    if (!mimeType) return;
-
+    if (!streamRef.current || recording || unsupportedFormat) return;
     chunksRef.current = [];
     const recorder = new MediaRecorder(streamRef.current, {
-      mimeType,
+      mimeType: "video/mp4",
       videoBitsPerSecond: VIDEO_BITS_PER_SECOND,
     });
     recorder.ondataavailable = (e) => {
@@ -151,7 +147,9 @@ export default function CapturePage() {
 
       {/* 가이드 문구 */}
       <div className="relative z-10 mx-6 mt-2 rounded-xl2 bg-black/45 px-4 py-3 text-center text-[14px] font-medium leading-snug">
-        {blockedReason ?? GUIDE_MESSAGES[guideIndex]}
+        {unsupportedFormat
+          ? "이 브라우저에서는 아직 촬영이 지원되지 않아요. 곧 앱 자체 카메라로 지원될 예정이에요."
+          : (permissionError ?? GUIDE_MESSAGES[guideIndex])}
       </div>
 
       {/* 가이드 프레임 */}
@@ -165,31 +163,22 @@ export default function CapturePage() {
         )}
         <button
           onClick={startRecording}
-          disabled={recording || !!blockedReason}
+          disabled={recording || !!permissionError || unsupportedFormat}
           aria-label="촬영 시작"
           className="flex h-[72px] w-[72px] items-center justify-center rounded-full border-4 border-white/80 disabled:opacity-50"
         >
           <span className={`rounded-full bg-secondary-500 ${recording ? "h-6 w-6" : "h-14 w-14"} transition-all`} />
         </button>
-        <p className="text-xs text-white/70">{recording ? "촬영 중이에요…" : "버튼을 눌러 5~10초간 촬영해주세요"}</p>
+        <p className="text-xs text-white/70">
+          {unsupportedFormat ? "촬영 기능 준비 중이에요" : recording ? "촬영 중이에요…" : "버튼을 눌러 5~10초간 촬영해주세요"}
+        </p>
       </div>
     </div>
   );
 }
 
-// 녹화 형식을 고른다. **WebM으로 물러서지 않는다.**
-//
-// 백엔드는 H.264만 받는다(ALLOWED_CODECS = {"h264"}). WebM으로 녹화하면 촬영은
-// 되지만 업로드가 400 VIDEO_FORMAT_INVALID로 떨어지고, 사용자는 촬영을 마친 뒤에야
-// 실패를 본다. 원인도 알 수 없다. 지원하지 않으면 아예 시작하지 않는 편이 낫다.
-//
-// 크롬 계열은 2024년부터 MP4 녹화를 지원한다. Firefox는 아직 WebM만 지원한다.
-function pickSupportedMimeType(): string | null {
-  if (typeof MediaRecorder === "undefined") return null;
-
-  const candidates = ["video/mp4", "video/mp4;codecs=avc1.42E01E"];
-  for (const type of candidates) {
-    if (MediaRecorder.isTypeSupported(type)) return type;
-  }
-  return null;
+// video/mp4 녹화 지원 여부. 미지원이면 WebM으로 몰래 전환하지 않고 상위에서 안내 화면을 띄운다.
+// TODO: Capacitor 네이티브 카메라(@capacitor/camera)로 교체되면 이 체크 자체가 불필요해짐.
+function isMp4Supported(): boolean {
+  return typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported("video/mp4");
 }
