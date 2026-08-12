@@ -1,0 +1,49 @@
+# 줄바꿈 정규화
+#
+# 저장소에는 항상 LF로 저장한다. 작업 트리는 각자의 core.autocrlf 설정을 따르므로
+# Windows에서는 CRLF로, macOS/Linux에서는 LF로 체크아웃된다.
+#
+# 이 파일이 없으면 팀원마다 설정이 달라, 내용이 하나도 바뀌지 않은 파일도 전체가
+# 수정된 것처럼 보인다. 실제로 발생했다. 25개 파일에서 5,325줄이 지워지고 같은
+# 5,325줄이 추가된 것으로 표시되어, 변경 내용을 알아볼 수 없었다.
+#
+# 작업 트리 줄바꿈을 강제(eol=lf)하지 않는 이유는, 기존 파일이 전부 수정된 것처럼
+# 보이는 상태를 만들기 때문이다. 예방하려는 증상을 그대로 일으킨다.
+
+* text=auto
+
+# --- 소스 ---
+*.ts     text
+*.tsx    text
+*.js     text
+*.jsx    text
+*.json   text
+*.css    text
+*.html   text
+*.md     text
+*.svg    text
+*.xml    text
+
+# --- 실행 스크립트는 줄바꿈이 고정되어야 한다 ---
+# 배치 파일이 LF면 Windows에서 실행되지 않는다.
+*.bat    text eol=crlf
+*.cmd    text eol=crlf
+*.ps1    text eol=crlf
+# Gradle 래퍼와 셸 스크립트가 CRLF면 macOS/Linux에서 실행되지 않는다.
+*.sh     text eol=lf
+gradlew  text eol=lf
+
+# --- 이진 파일 ---
+# 줄바꿈을 변환하면 파일이 손상된다.
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.webp   binary
+*.ico    binary
+*.mp4    binary
+*.ttf    binary
+*.woff   binary
+*.woff2  binary
+*.jar    binary
+*.keystore binary
