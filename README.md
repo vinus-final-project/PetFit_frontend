@@ -87,7 +87,19 @@ npx cap sync
 npx cap open android
 ```
 
-준비물은 Android Studio 와 JDK 17 이다.
+### 준비물
+
+Capacitor 8 기준이다. 버전이 맞지 않으면 첫 Gradle 동기화에서 멈춘다.
+
+| 항목 | 요구 | 확인 |
+| --- | --- | --- |
+| Node | **22 이상** | `node -v` |
+| **JDK** | **21** | `java -version` |
+| Android Studio | SDK Platform **36** 설치 | SDK Manager |
+| minSdk | 24 (Android 7.0) | — |
+
+`@capacitor/android` 의 `build.gradle` 이 `JavaVersion.VERSION_21` 을 요구한다.
+JDK 17 로 열면 동기화가 실패한다.
 
 ### AndroidManifest.xml 에 넣을 것
 
